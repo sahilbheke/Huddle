@@ -190,7 +190,7 @@ export default function AdminScreen() {
       <Section title="What members see">
         <Card>
           <ToggleRow label="Board" hint="Streaks and standings" value={showBoard} onValueChange={setShowBoard} />
-          <ToggleRow label="Last 21 days" hint="The day-by-day grid" value={showHeatmap} onValueChange={setShowHeatmap} />
+          <ToggleRow label="Activity calendar" hint="Each member's days, month by month" value={showHeatmap} onValueChange={setShowHeatmap} />
           <ToggleRow label="Personal bests" hint="Records for runs, scores and deals" value={showRecords} onValueChange={setShowRecords} />
           <ThemedText type="small" themeColor="textSecondary">
             Remember to tap Save rules above after changing these.

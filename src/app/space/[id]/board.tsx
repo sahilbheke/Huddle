@@ -1,7 +1,8 @@
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { ActivityCalendar, calendarStart, daySpan } from '@/components/activity-calendar';
 import { Card, Screen, Section } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
@@ -29,6 +30,9 @@ type RecordRow = {
   name: string;
 };
 
+/** The calendar shows this month and the two before it. */
+const CALENDAR_MONTHS = 3;
+
 /** A personal best shown as a readable value. */
 function formatRecord(r: RecordRow): string {
   if (r.record_kind === 'fastest_5k') {
@@ -48,11 +52,16 @@ export default function BoardScreen() {
   const [board, setBoard] = useState<BoardRow[]>([]);
   const [grid, setGrid] = useState<GridRow[]>([]);
   const [records, setRecords] = useState<RecordRow[]>([]);
+  const [picked, setPicked] = useState<string | null>(null);
 
   const load = useCallback(async () => {
+    // Enough days to fill the current month and the two before it.
+    const now = new Date();
+    const local = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const span = daySpan(calendarStart(local, CALENDAR_MONTHS), local) + 1;
     const [b, g, r] = await Promise.all([
       supabase.rpc('space_board', { p_space: id }),
-      supabase.rpc('space_grid', { p_space: id, p_days: 21 }),
+      supabase.rpc('space_grid', { p_space: id, p_days: span }),
       supabase.rpc('space_records', { p_space: id }),
     ]);
     const rows = ((b.data as BoardRow[] | null) ?? []).sort(
@@ -69,31 +78,23 @@ export default function BoardScreen() {
     }, [load]),
   );
 
-  // Group the grid rows by member, in the board's ranked order.
-  const gridByUser = useMemo(() => {
+  // Group the grid rows by member. The newest day the server sends is today
+  // in the space's time zone.
+  const { gridByUser, today } = useMemo(() => {
     const map = new Map<string, GridRow[]>();
+    let latest = '';
     for (const row of grid) {
       const list = map.get(row.user_id) ?? [];
       list.push(row);
       map.set(row.user_id, list);
+      if (row.day > latest) latest = row.day;
     }
-    return map;
+    return { gridByUser: map, today: latest };
   }, [grid]);
 
-  const colour = (status: string) => {
-    switch (status) {
-      case 'done':
-        return theme.positive;
-      case 'rest':
-        return theme.accentSoft;
-      case 'missed':
-        return theme.danger;
-      case 'today':
-        return theme.border;
-      default:
-        return theme.backgroundSelected;
-    }
-  };
+  const selected =
+    (picked && board.some((r) => r.user_id === picked) && picked) ||
+    (board.some((r) => r.user_id === me) ? me : board[0]?.user_id);
 
   return (
     <Screen title="Board" subtitle="Ranked by current streak">
@@ -133,42 +134,37 @@ export default function BoardScreen() {
         </Card>
       </Section>
 
-      <Section title="Last 21 days">
+      <Section title="Activity">
+        {board.length > 1 ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+            {board.map((row) => {
+              const on = row.user_id === selected;
+              return (
+                <Pressable
+                  key={row.user_id}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: on }}
+                  onPress={() => setPicked(row.user_id)}
+                  style={[
+                    styles.chip,
+                    { borderColor: on ? theme.text : theme.border, backgroundColor: on ? theme.text : theme.backgroundElement },
+                  ]}>
+                  <ThemedText type="smallBold" style={{ color: on ? theme.background : theme.text }} numberOfLines={1}>
+                    {row.user_id === me ? 'You' : row.name.split(' ')[0]}
+                  </ThemedText>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        ) : null}
         <Card>
-          <View style={styles.legend}>
-            {[
-              ['Done', theme.positive],
-              ['Rest', theme.accentSoft],
-              ['Missed', theme.danger],
-            ].map(([label, c]) => (
-              <View key={label as string} style={styles.legendItem}>
-                <View style={[styles.cell, { backgroundColor: c as string }]} />
-                <ThemedText type="small" themeColor="textSecondary">
-                  {label}
-                </ThemedText>
-              </View>
-            ))}
-          </View>
-          {board.map((row) => (
-            <View key={row.user_id} style={styles.gridRow}>
-              <ThemedText type="small" numberOfLines={1} style={styles.gridName}>
-                {row.name}
-              </ThemedText>
-              <View style={styles.cells}>
-                {(gridByUser.get(row.user_id) ?? []).map((d, di) => (
-                  <View
-                    key={`${row.user_id}-${d.day}-${di}`}
-                    style={[
-                      styles.cell,
-                      { backgroundColor: colour(d.status), borderColor: theme.border },
-                      d.status === 'today' ? styles.today : null,
-                    ]}
-                    accessibilityLabel={`${d.day}: ${d.status}`}
-                  />
-                ))}
-              </View>
-            </View>
-          ))}
+          {selected && today ? (
+            <ActivityCalendar days={gridByUser.get(selected) ?? []} today={today} months={CALENDAR_MONTHS} />
+          ) : (
+            <ThemedText type="small" themeColor="textSecondary">
+              No activity yet.
+            </ThemedText>
+          )}
         </Card>
       </Section>
 
@@ -203,11 +199,6 @@ const styles = StyleSheet.create({
   rank: { width: 20, textAlign: 'center' },
   grow: { flex: 1 },
   streak: { alignItems: 'center', minWidth: 48 },
-  legend: { flexDirection: 'row', gap: Spacing.three, flexWrap: 'wrap' },
-  legendItem: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
-  gridRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  gridName: { width: 70 },
-  cells: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 3 },
-  cell: { width: 12, height: 12, borderRadius: 3 },
-  today: { borderWidth: 1 },
+  chips: { gap: Spacing.two, paddingBottom: Spacing.two },
+  chip: { minHeight: 36, paddingHorizontal: Spacing.three, borderRadius: 18, borderWidth: 1, justifyContent: 'center' },
 });
