@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Button } from '@/components/ui';
+import { AppearancePicker, Button } from '@/components/ui';
 import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { colorForUser } from '@/lib/activity';
@@ -108,6 +108,7 @@ export default function SpacesScreen() {
           }
           ListFooterComponent={
             <View style={styles.footer}>
+              <AppearancePicker />
               <Button label="Sign out" kind="secondary" onPress={signOut} />
             </View>
           }
@@ -142,7 +143,7 @@ const styles = StyleSheet.create({
   rowTitle: { fontSize: 16 },
   badge: { minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 7, alignItems: 'center', justifyContent: 'center' },
   empty: { borderRadius: 14, padding: Spacing.four, gap: Spacing.one },
-  footer: { paddingTop: Spacing.four },
+  footer: { paddingTop: Spacing.four, gap: Spacing.four },
   actions: { flexDirection: 'row', gap: Spacing.two, paddingTop: Spacing.two },
   grow: { flex: 1 },
 });
