@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, StyleSheet, TextInput, View, type TextInp
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useThemePreference, type ThemePreference } from '@/lib/theme-preference';
 
 type ButtonProps = {
   label: string;
@@ -137,4 +138,50 @@ const stepperStyles = StyleSheet.create({
   label: { flex: 1 },
   btn: { width: 44, height: 44, borderRadius: 10, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   value: { minWidth: 40, textAlign: 'center', fontSize: 16 },
+});
+
+const APPEARANCE_OPTIONS: { key: ThemePreference; label: string }[] = [
+  { key: 'system', label: 'System' },
+  { key: 'light', label: 'Light' },
+  { key: 'dark', label: 'Dark' },
+];
+
+/** Segmented System / Light / Dark switch. The choice is saved on the device. */
+export function AppearancePicker() {
+  const theme = useTheme();
+  const { preference, setPreference } = useThemePreference();
+  return (
+    <View style={segStyles.wrap}>
+      <ThemedText type="smallBold" themeColor="textSecondary" style={segStyles.title}>
+        APPEARANCE
+      </ThemedText>
+      <View
+        accessibilityRole="radiogroup"
+        accessibilityLabel="Appearance"
+        style={[segStyles.track, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
+        {APPEARANCE_OPTIONS.map((o) => {
+          const selected = preference === o.key;
+          return (
+            <Pressable
+              key={o.key}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: selected }}
+              onPress={() => setPreference(o.key)}
+              style={[segStyles.seg, selected && { backgroundColor: theme.accent }]}>
+              <ThemedText type="smallBold" style={{ color: selected ? theme.accentText : theme.textSecondary }}>
+                {o.label}
+              </ThemedText>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+const segStyles = StyleSheet.create({
+  wrap: { gap: Spacing.two },
+  title: { letterSpacing: 0.8, fontSize: 12 },
+  track: { flexDirection: 'row', borderRadius: 12, borderWidth: 1, padding: 3, gap: 3 },
+  seg: { flex: 1, minHeight: 40, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
 });

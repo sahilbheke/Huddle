@@ -1,16 +1,40 @@
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { useColorScheme } from 'react-native';
 
+import { Colors } from '@/constants/theme';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 import { AuthProvider, useAuth } from '@/lib/auth';
+import { ThemePreferenceProvider } from '@/lib/theme-preference';
 
 SplashScreen.preventAutoHideAsync();
 
+// Navigation chrome (screen backgrounds during transitions, modal sheets) uses the app's own tokens.
+const navThemes = {
+  light: {
+    ...DefaultTheme,
+    colors: { ...DefaultTheme.colors, primary: Colors.light.accent, background: Colors.light.background, card: Colors.light.background, text: Colors.light.text, border: Colors.light.border },
+  },
+  dark: {
+    ...DarkTheme,
+    colors: { ...DarkTheme.colors, primary: Colors.dark.accent, background: Colors.dark.background, card: Colors.dark.background, text: Colors.dark.text, border: Colors.dark.border },
+  },
+};
+
 export default function RootLayout() {
-  const colorScheme = useColorScheme();
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+    <ThemePreferenceProvider>
+      <ThemedRoot />
+    </ThemePreferenceProvider>
+  );
+}
+
+function ThemedRoot() {
+  const scheme = useColorScheme();
+  return (
+    <ThemeProvider value={navThemes[scheme]}>
+      <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
       <AuthProvider>
         <RootStack />
       </AuthProvider>
