@@ -194,6 +194,16 @@ do $$ declare s uuid := current_setting('t.space')::uuid; n int; t int; begin
   assert exists (select 1 from space_records(s) where kind = 'fastest_5k'), 'records listed';
 end $$;
 
+-- A member of a second space still gets one row per day (the grid used to repeat
+-- each day once per space the person belonged to), and the window reaches 3 months.
+select create_space('Second space', 'study', 2, 2, true);
+do $$ declare s uuid := current_setting('t.space')::uuid; t int; begin
+  select count(*) into t from space_grid(s, 21) where user_id = '00000000-0000-0000-0000-00000000000b';
+  assert t = 21, format('21 rows per member with two spaces: %s', t);
+  select count(*) into t from space_grid(s, 92) where user_id = '00000000-0000-0000-0000-00000000000b';
+  assert t = 92, format('92 rows for a three-month calendar: %s', t);
+end $$;
+
 -- A plain member cannot change settings; an admin can.
 select pg_temp.expect_error(format($q$select update_space_rules(%L, 1, 1, true, true, true, true, true)$q$,
   current_setting('t.space')), 'only an admin');
